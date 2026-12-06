@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RiftPedidos STVN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+    <link rel="stylesheet" href="pedidos.css">
+</head>
+<body>
+    <header class="topbar">
+        <a href="#/" class="brand">
+            <span class="brand-mark">◆</span>
+            <span class="brand-text" data-text="RiftPedidos STVN">RiftPedidos <strong>STVN</strong></span>
+        </a>
+        <div class="topbar-actions">
+            <span id="fuente-cartas" class="badge" title="Origen de los datos de cartas">Cargando cartas…</span>
+        </div>
+    </header>
+
+    <main id="app" class="container"></main>
+
+    <!-- Modal: pedir un nombre (pedido / persona) -->
+    <dialog id="dlg-nombre" class="modal modal-sm">
+        <form method="dialog" id="form-nombre">
+            <h2 id="dlg-nombre-titulo">Nombre</h2>
+            <label class="field">
+                <span id="dlg-nombre-label">Nombre</span>
+                <input type="text" id="dlg-nombre-input" required maxlength="80" autocomplete="off">
+            </label>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn btn-primary" value="ok">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Modal: confirmación -->
+    <dialog id="dlg-confirmar" class="modal modal-sm">
+        <form method="dialog">
+            <h2>¿Estás seguro?</h2>
+            <p id="dlg-confirmar-texto"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn btn-danger" value="ok">Eliminar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Modal: cartas de una persona -->
+    <dialog id="dlg-cartas" class="modal modal-xl">
+        <div class="cartas-header">
+            <div>
+                <h2 id="dlg-cartas-titulo">Cartas</h2>
+                <p class="muted" id="dlg-cartas-sub"></p>
+            </div>
+            <button class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="cartas-layout">
+            <!-- Catálogo -->
+            <section class="catalogo">
+                <div class="filtros">
+                    <input type="search" id="f-nombre" placeholder="Buscar por nombre…" autocomplete="off">
+                    <select id="f-color"><option value="">Todos los colores</option></select>
+                    <select id="f-costo"><option value="">Cualquier costo</option></select>
+                    <select id="f-expansion"><option value="">Todas las expansiones</option></select>
+                    <select id="f-tipo"><option value="">Todos los tipos</option></select>
+                </div>
+                <p class="muted small" id="catalogo-info"></p>
+                <div class="catalogo-grid" id="catalogo-grid"></div>
+                <div class="center">
+                    <button class="btn btn-ghost" id="btn-ver-mas" hidden>Ver más</button>
+                </div>
+            </section>
+
+            <!-- Selección de la persona -->
+            <aside class="seleccion">
+                <h3>Cartas pedidas</h3>
+                <div id="seleccion-lista" class="seleccion-lista"></div>
+                <div class="seleccion-total">
+                    <span>Subtotal cartas</span>
+                    <strong id="seleccion-total">$0</strong>
+                </div>
+            </aside>
+        </div>
+    </dialog>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="pedidos.js"></script>
+</body>
+</html>

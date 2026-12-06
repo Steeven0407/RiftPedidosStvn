@@ -1,0 +1,13 @@
+{
+  "name": "rift-pedidos-stvn",
+  "version": "1.0.0",
+  "description": "Gestor de pedidos de cartas de Riftbound",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
