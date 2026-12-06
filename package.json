@@ -5,9 +5,15 @@
   "main": "server.js",
   "private": true,
   "scripts": {
+    "build": "node build.mjs",
+    "build:catalog": "node scripts/catalogo.mjs",
+    "prestart": "node build.mjs",
     "start": "node server.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "minify": "^15.3.1"
   }
 }

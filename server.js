@@ -1,5 +1,7 @@
-// Servidor local de RiftPedidos STVN (sin dependencias).
-// - Sirve los archivos estáticos (pedidos.html, .css, .js)
+// Servidor local de RiftPedidos STVN (sin dependencias) para desarrollo.
+// En Netlify no se usa: el sitio sale de dist/ y /api/cards es un JSON estático generado en el build
+// (scripts/catalogo.mjs).
+// - Sirve los archivos estáticos (pedidos.html, pedidos.min.css, pedidos.min.js)
 // - Expone /api/cards: intenta la API oficial de Riot (riftbound-content-v1)
 //   con RIOT_API_KEY y, si no hay acceso, usa Riftcodex (API pública comunitaria).
 // La API key nunca se envía al navegador.
@@ -7,11 +9,30 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { fetchCards } = require('./lib/cards');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 const CACHE_FILE = path.join(ROOT, '.cards-cache.json');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 horas
+
+// ---------- Consola con los colores del proyecto ----------
+const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
+const rgb = (r, g, b) => (t) => (COLOR ? `\x1b[38;2;${r};${g};${b}m${t}\x1b[0m` : t);
+const bgRgb = (r, g, b) => (t) => (COLOR ? `\x1b[48;2;${r};${g};${b}m${t}\x1b[0m` : t);
+const bold = (t) => (COLOR ? `\x1b[1m${t}\x1b[22m` : t);
+const c = {
+  gold: rgb(255, 195, 0), text: rgb(232, 238, 247), muted: rgb(143, 166, 194),
+  ok: rgb(63, 174, 106), err: rgb(239, 77, 90), tag: bgRgb(0, 29, 61),
+};
+const hora = () => c.muted(new Date().toLocaleTimeString('es-CO', { hour12: false }));
+const etiqueta = (t) => c.tag(c.gold(bold(` ◆ ${t} `)));
+const log = {
+  info: (tag, msg) => console.log(`${hora()} ${etiqueta(tag)} ${c.text(msg)}`),
+  ok: (tag, msg) => console.log(`${hora()} ${etiqueta(tag)} ${c.ok('✔')} ${c.text(msg)}`),
+  warn: (tag, msg) => console.warn(`${hora()} ${etiqueta(tag)} ${c.gold('⚠ ' + msg)}`),
+  error: (tag, msg, err) => console.error(`${hora()} ${etiqueta(tag)} ${c.err('✖ ' + msg)}`, ...(err ? [err] : [])),
+};
 
 // ---------- API key: primero variables de entorno, luego .env ----------
 function loadApiKey() {
@@ -25,76 +46,6 @@ function loadApiKey() {
 }
 const RIOT_API_KEY = loadApiKey();
 
-// ---------- Normalización ----------
-const asArray = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
-const num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
-
-function normalizeRiotCard(c, set) {
-  const stats = c.stats || {};
-  return {
-    id: String(c.id ?? `${set.id}-${c.collectorNumber}`),
-    name: c.name || 'Sin nombre',
-    number: c.collectorNumber ?? null,
-    setId: c.set || set.id || '',
-    setName: set.name || c.set || set.id || '',
-    domains: asArray(c.faction ?? c.factions ?? c.domain ?? c.domains),
-    cost: num(stats.energy ?? stats.cost ?? c.cost),
-    type: c.type || '',
-    rarity: c.rarity || '',
-    image: (c.art && (c.art.thumbnailURL || c.art.fullURL)) || c.image || '',
-  };
-}
-
-function normalizeCodexCard(c) {
-  const cls = c.classification || {};
-  const attrs = c.attributes || {};
-  return {
-    // riftbound_id se repite en variantes (p. ej. "Metal"), por eso se usa el id único del registro
-    id: String(c.id || c.riftbound_id),
-    name: c.name || 'Sin nombre',
-    number: c.collector_number ?? null,
-    setId: (c.set && c.set.set_id) || '',
-    setName: (c.set && c.set.label) || (c.set && c.set.set_id) || '',
-    domains: asArray(cls.domain),
-    cost: num(attrs.energy),
-    type: cls.type || '',
-    rarity: cls.rarity || '',
-    image: (c.media && c.media.image_url) || '',
-  };
-}
-
-// ---------- Fuentes ----------
-async function fetchFromRiot() {
-  if (!RIOT_API_KEY) throw new Error('RIOT_API_KEY no configurada');
-  const errors = [];
-  for (const region of ['americas', 'europe', 'asia']) {
-    const url = `https://${region}.api.riotgames.com/riftbound/content/v1/contents?locale=en`;
-    const r = await fetch(url, { headers: { 'X-Riot-Token': RIOT_API_KEY } });
-    if (!r.ok) { errors.push(`${region}: HTTP ${r.status}`); continue; }
-    const data = await r.json();
-    const cards = [];
-    for (const set of data.sets || []) {
-      for (const c of set.cards || []) cards.push(normalizeRiotCard(c, set));
-    }
-    if (cards.length) return cards;
-    errors.push(`${region}: respuesta sin cartas`);
-  }
-  throw new Error(errors.join(', '));
-}
-
-async function fetchFromCodex() {
-  const base = 'https://api.riftcodex.com/cards';
-  const size = 100;
-  const first = await (await fetch(`${base}?page=1&size=${size}`)).json();
-  const pages = first.pages || 1;
-  const rest = await Promise.all(
-    Array.from({ length: pages - 1 }, (_, i) =>
-      fetch(`${base}?page=${i + 2}&size=${size}`).then((r) => r.json())
-    )
-  );
-  return [first, ...rest].flatMap((p) => p.items || []).map(normalizeCodexCard);
-}
-
 let memoryCache = null; // { source, updatedAt, cards, riotError }
 
 async function getCards(force = false) {
@@ -106,19 +57,11 @@ async function getCards(force = false) {
     } catch { /* sin caché en disco */ }
   }
 
-  let result;
-  try {
-    result = { source: 'riot', cards: await fetchFromRiot() };
-  } catch (e) {
-    console.warn(`[cards] Riot API no disponible (${e.message}). Usando Riftcodex.`);
-    result = { source: 'riftcodex', riotError: e.message, cards: await fetchFromCodex() };
-  }
-  // Ordenar por expansión y número de colección
-  result.cards.sort((a, b) => a.setId.localeCompare(b.setId) || (a.number ?? 0) - (b.number ?? 0));
-  result.updatedAt = Date.now();
+  const result = await fetchCards(RIOT_API_KEY, (msg) =>
+    log.warn('cards', `Riot API no disponible (${msg}). Usando Riftcodex.`));
   memoryCache = result;
   try { fs.writeFileSync(CACHE_FILE, JSON.stringify(result)); } catch { /* ignorar */ }
-  console.log(`[cards] ${result.cards.length} cartas cargadas desde ${result.source}`);
+  log.ok('cards', `${result.cards.length} cartas cargadas desde ${result.source}`);
   return result;
 }
 
@@ -133,7 +76,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
-const PUBLIC = new Set(['pedidos.html', 'pedidos.css', 'pedidos.js']);
+const PUBLIC = new Set(['pedidos.html', 'pedidos.min.css', 'pedidos.min.js']);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -141,10 +84,15 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/cards') {
     try {
       const data = await getCards(url.searchParams.get('refresh') === '1');
-      res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(data));
+      const body = Buffer.from(JSON.stringify(data));
+      res.writeHead(200, {
+        'Content-Type': MIME['.json'],
+        'Cache-Control': 'no-store',
+        'Content-Length': body.length, // permite al cliente mostrar progreso real
+      });
+      res.end(body);
     } catch (e) {
-      console.error('[cards]', e);
+      log.error('cards', 'No se pudieron obtener las cartas', e);
       res.writeHead(502, { 'Content-Type': MIME['.json'] });
       res.end(JSON.stringify({ error: 'No se pudieron obtener las cartas: ' + e.message }));
     }
@@ -164,7 +112,18 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+server.on('error', (e) => {
+  log.error('server', e.code === 'EADDRINUSE' ? `El puerto ${PORT} ya está en uso` : 'Error del servidor', e.code === 'EADDRINUSE' ? undefined : e);
+  process.exit(1);
+});
+
 server.listen(PORT, () => {
-  console.log(`RiftPedidos STVN listo en http://localhost:${PORT}`);
-  console.log(RIOT_API_KEY ? 'RIOT_API_KEY detectada.' : 'Aviso: RIOT_API_KEY no encontrada; se usará Riftcodex.');
+  const linea = c.muted('─'.repeat(44));
+  console.log('');
+  console.log(`  ${c.gold('◆')} ${bold(c.text('RiftPedidos'))} ${bold(c.gold('STVN'))}`);
+  console.log(`  ${linea}`);
+  console.log(`  ${c.muted('Local:')}  ${c.gold(`http://localhost:${PORT}`)}`);
+  console.log(`  ${c.muted('Cartas:')} ${RIOT_API_KEY ? c.ok('RIOT_API_KEY detectada') : c.gold('sin RIOT_API_KEY · se usará Riftcodex')}`);
+  console.log(`  ${linea}`);
+  console.log('');
 });

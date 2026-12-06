@@ -33,6 +33,38 @@ const money = (n) => '$' + fmtNum.format(Math.round((Number(n) || 0) * 100) / 10
 const toNum = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? n : 0; };
 const fmtFecha = (ts) => new Date(ts).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 
+/* ---------------- Consola con el estilo del proyecto ---------------- */
+const log = (() => {
+    const etiqueta = 'background:#001d3d;color:#ffc300;font-weight:700;padding:2px 8px;border-radius:4px 0 0 4px;border:1px solid #003566';
+    const nivel = {
+        info:  'background:#003566;color:#e8eef7;padding:2px 8px;border-radius:0 4px 4px 0',
+        ok:    'background:#3fae6a;color:#000814;font-weight:600;padding:2px 8px;border-radius:0 4px 4px 0',
+        warn:  'background:#ffc300;color:#000814;font-weight:600;padding:2px 8px;border-radius:0 4px 4px 0',
+        error: 'background:#ef4d5a;color:#fff;font-weight:600;padding:2px 8px;border-radius:0 4px 4px 0',
+    };
+    const metodo = { info: 'log', ok: 'log', warn: 'warn', error: 'error' };
+    const salida = (tipo) => (msg, ...extra) =>
+        console[metodo[tipo]](`%c◆ RiftPedidos%c ${msg}`, etiqueta, nivel[tipo], ...extra);
+    return {
+        info: salida('info'), ok: salida('ok'), warn: salida('warn'), error: salida('error'),
+        banner() {
+            console.log(
+                '%c◆ RiftPedidos %cSTVN',
+                'font:700 26px "Lilita One","Segoe UI",sans-serif;color:#e8eef7;text-shadow:0 0 10px rgba(255,195,0,.35);padding:6px 0',
+                'font:700 26px "Lilita One","Segoe UI",sans-serif;color:#ffc300;text-shadow:0 0 12px rgba(255,214,10,.7)'
+            );
+            console.log('%cGestor de pedidos de cartas de Riftbound · los datos se guardan en este navegador', 'color:#8fa6c2;font-style:italic');
+        },
+    };
+})();
+
+/** Miniatura de una carta; las no registradas no tienen imagen. */
+const htmlMiniatura = (it) => it.imagen
+    ? `<img src="${esc(it.imagen)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="sin-imagen" title="Carta sin imagen">🃏</span>`;
+const htmlTagManual = (it) => it.manual ? '<span class="tag-manual" title="Carta añadida manualmente, no está en el catálogo">No registrada</span>' : '';
+const htmlSetNumero = (it) => esc(it.set || '') + (it.numero != null && it.numero !== '' ? ' #' + esc(it.numero) : '');
+
 function toast(msg) {
     const el = $('#toast');
     el.textContent = msg;
@@ -56,6 +88,7 @@ function guardar() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
         toast('No se pudo guardar en el navegador: ' + e.message);
+        log.error('No se pudo guardar en localStorage:', e);
     }
 }
 
@@ -175,6 +208,7 @@ async function nuevoPedido() {
    Vista: detalle del pedido
    ========================================================= */
 let pedidoActualId = null;
+const personasAbiertas = new Set(); // personas con el desplegable de cartas abierto
 
 function renderPedido(id) {
     pedidoActualId = id;
@@ -230,23 +264,39 @@ function renderTablaPersonas() {
                         <th class="num">Subtotal</th>
                         <th class="num">Envío</th>
                         <th class="num">Total</th>
-                        <th></th>
+                        <th class="col-accion">Detalle</th>
+                        <th class="col-accion">Cartas</th>
+                        <th class="col-accion">Editar</th>
+                        <th class="col-accion">Eliminar</th>
                     </tr>
                 </thead>
                 <tbody>
-                    ${p.personas.map((per) => `
-                        <tr>
+                    ${p.personas.map((per) => {
+                        const abierta = personasAbiertas.has(per.id);
+                        return `
+                        <tr class="${abierta ? 'fila-abierta' : ''}">
                             <td class="persona-nombre">${esc(per.nombre)}</td>
                             <td class="num">${cantidadPersona(per)}</td>
                             <td class="num">${money(subtotalPersona(per))}</td>
                             <td class="num">${money(envio)}</td>
                             <td class="num total-cell">${money(totalPersona(p, per))}</td>
-                            <td class="acciones">
-                                <button class="btn btn-primary btn-sm" data-cartas="${per.id}">Cartas</button>
-                                <button class="btn btn-ghost btn-sm" data-renombrar="${per.id}" title="Renombrar">✎</button>
-                                <button class="btn btn-danger-ghost btn-sm" data-quitar="${per.id}" title="Quitar persona">✕</button>
+                            <td class="col-accion">
+                                <button type="button" class="btn btn-ghost btn-sm btn-toggle" data-toggle="${per.id}" aria-expanded="${abierta}" aria-controls="detalle-${per.id}" title="Ver las cartas que lleva ${esc(per.nombre)}">
+                                    <span class="chevron" aria-hidden="true">▶</span>${abierta ? 'Ocultar detalle' : 'Ver detalle'}
+                                </button>
                             </td>
-                        </tr>`).join('')}
+                            <td class="col-accion">
+                                <button class="btn btn-primary btn-sm" data-cartas="${per.id}" title="Añadir o editar las cartas de ${esc(per.nombre)}">+ Añadir cartas</button>
+                            </td>
+                            <td class="col-accion">
+                                <button class="btn btn-ghost btn-sm" data-renombrar="${per.id}" title="Cambiar el nombre de ${esc(per.nombre)}">✎ Editar nombre</button>
+                            </td>
+                            <td class="col-accion">
+                                <button class="btn btn-danger-ghost btn-sm" data-quitar="${per.id}" title="Quitar a ${esc(per.nombre)} del pedido">✕ Eliminar</button>
+                            </td>
+                        </tr>
+                        ${abierta ? htmlDetallePersona(per) : ''}`;
+                    }).join('')}
                 </tbody>
             </table>
         </div>` : `
@@ -264,6 +314,27 @@ function renderTablaPersonas() {
         <div class="resumen-item"><span class="label">Envío ${p.personas.length ? `(${money(envio)} c/u)` : ''}</span><span class="value">${money(toNum(p.envio))}</span></div>
         <div class="resumen-item destacado"><span class="label">Total del pedido</span><span class="value">${money(totalPedido(p))}</span></div>
     `;
+}
+
+function htmlDetallePersona(per) {
+    return `
+        <tr class="detalle-row" id="detalle-${per.id}">
+            <td colspan="9">
+                ${per.items.length ? `
+                    <div class="detalle-cartas">
+                        ${per.items.map((it) => `
+                            <div class="detalle-carta">
+                                ${htmlMiniatura(it)}
+                                <div>
+                                    <div class="nombre">${esc(it.nombre)}${htmlTagManual(it)}</div>
+                                    <div class="muted small">${htmlSetNumero(it)}</div>
+                                </div>
+                                <span class="calc">${it.cantidad} × ${money(it.precio)}</span>
+                                <span class="sub">${money(subtotalItem(it))}</span>
+                            </div>`).join('')}
+                    </div>` : `<p class="muted small detalle-vacio">Esta persona aún no tiene cartas. Usa el botón “+ Añadir cartas” para añadirlas.</p>`}
+            </td>
+        </tr>`;
 }
 
 async function nuevaPersona() {
@@ -307,6 +378,15 @@ $('#app').addEventListener('click', async (e) => {
     }
 
     const p = getPedido(pedidoActualId);
+    const toggle = t.closest('[data-toggle]');
+    if (toggle) {
+        const id = toggle.dataset.toggle;
+        if (personasAbiertas.has(id)) personasAbiertas.delete(id); else personasAbiertas.add(id);
+        renderTablaPersonas();
+        $(`[data-toggle="${CSS.escape(id)}"]`)?.focus();
+        return;
+    }
+
     const btnCartas = t.closest('[data-cartas]');
     if (btnCartas) return abrirModalCartas(btnCartas.dataset.cartas);
 
@@ -369,26 +449,110 @@ function aplicarCatalogo(data) {
     if ($('#dlg-cartas').open) filtrarCatalogo();
 }
 
+/* ---------------- Loader de pantalla completa ---------------- */
+const LOADER_TIPS = [
+    '💡 Crea un pedido nuevo y luego añade a cada persona que va a pedir cartas.',
+    '🔎 En el catálogo puedes filtrar por nombre, color, costo, expansión y tipo.',
+    '🧾 Toca a una persona para abrir sus cartas y agregar las que quiere pedir.',
+    '🚚 Escribe el costo de envío de cada persona para que el total quede exacto.',
+    '💾 Todo se guarda automáticamente en este navegador, no necesitas cuenta.',
+    '📤 Usa "Exportar pedido" para respaldarlo o compartirlo como archivo .json.',
+    '📥 Puedes importar un pedido .json que te hayan enviado para seguir editándolo.',
+    '🗂️ Si abres la página en otra pestaña, los cambios se sincronizan solos.',
+];
+
+const loader = (() => {
+    const el = $('#loader');
+    const fill = $('#loader-fill');
+    const pct = $('#loader-pct');
+    const tip = $('#loader-tip');
+    let progreso = 0, timerProg = null, timerTip = null;
+    let i = Math.floor(Math.random() * LOADER_TIPS.length);
+
+    const pintar = () => {
+        fill.style.width = progreso + '%';
+        pct.textContent = Math.round(progreso) + '%';
+    };
+    const siguienteTip = () => {
+        tip.classList.add('cambiando');
+        setTimeout(() => {
+            i = (i + 1) % LOADER_TIPS.length;
+            tip.textContent = LOADER_TIPS[i];
+            tip.classList.remove('cambiando');
+        }, 400);
+    };
+
+    return {
+        mostrar() {
+            progreso = 0; pintar();
+            tip.textContent = LOADER_TIPS[i];
+            el.classList.remove('oculto');
+            clearInterval(timerProg); clearInterval(timerTip);
+            // Progreso estimado: avanza rápido al inicio y se frena cerca del 90%
+            timerProg = setInterval(() => {
+                progreso += (90 - progreso) * 0.06;
+                pintar();
+            }, 200);
+            timerTip = setInterval(siguienteTip, 5000);
+        },
+        // Avance real (cuando se conoce el tamaño de la descarga)
+        progreso(valor) {
+            progreso = Math.max(progreso, Math.min(99, valor));
+            pintar();
+        },
+        ocultar() {
+            clearInterval(timerProg); clearInterval(timerTip);
+            progreso = 100; pintar();
+            setTimeout(() => el.classList.add('oculto'), 350);
+        },
+    };
+})();
+
+// Lee la respuesta reportando el progreso real si el servidor envía Content-Length
+async function leerJsonConProgreso(r) {
+    const total = Number(r.headers.get('Content-Length')) || 0;
+    if (!total || !r.body) return r.json();
+    const reader = r.body.getReader();
+    const partes = [];
+    let recibido = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        partes.push(value);
+        recibido += value.length;
+        loader.progreso(30 + (recibido / total) * 70);
+    }
+    const bytes = new Uint8Array(recibido);
+    let off = 0;
+    for (const p of partes) { bytes.set(p, off); off += p.length; }
+    return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 async function cargarCatalogo(forzar = false) {
     if (!forzar) {
         try {
             const cache = JSON.parse(localStorage.getItem(CARDS_KEY));
             if (cache && Date.now() - cache.savedAt < CARDS_TTL_MS && cache.cards?.length) {
                 aplicarCatalogo(cache);
+                log.info(`Catálogo desde la caché del navegador: ${cache.cards.length} cartas (${cache.source})`);
+                loader.ocultar();
                 return;
             }
         } catch { /* sin caché */ }
     }
+    loader.mostrar();
     try {
         const r = await fetch('/api/cards' + (forzar ? '?refresh=1' : ''));
-        const data = await r.json();
+        const data = await leerJsonConProgreso(r);
         if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
         aplicarCatalogo(data);
+        if (data.source === 'riot') log.ok(`${data.cards.length} cartas cargadas desde la API de Riot`);
+        else log.warn(`${data.cards.length} cartas cargadas desde Riftcodex` + (data.riotError ? ` · Riot no disponible: ${data.riotError}` : ''));
         try {
             localStorage.setItem(CARDS_KEY, JSON.stringify({ ...data, savedAt: Date.now() }));
-        } catch { /* sin espacio: se queda solo en memoria */ }
+        } catch { log.warn('Sin espacio en localStorage: el catálogo queda solo en memoria'); }
     } catch (e) {
-        console.error(e);
+        log.error('No se pudo cargar el catálogo de cartas:', e);
         setFuente('Sin catálogo de cartas', 'err');
         $('#fuente-cartas').title = location.protocol === 'file:'
             ? 'Error interno al hacer la peticion'
@@ -396,8 +560,13 @@ async function cargarCatalogo(forzar = false) {
         // Usar caché vieja si existe
         try {
             const cache = JSON.parse(localStorage.getItem(CARDS_KEY));
-            if (cache?.cards?.length) aplicarCatalogo(cache);
+            if (cache?.cards?.length) {
+                aplicarCatalogo(cache);
+                log.warn(`Usando caché antigua del catálogo (${cache.cards.length} cartas)`);
+            }
         } catch { /* nada */ }
+    } finally {
+        loader.ocultar();
     }
 }
 
@@ -475,9 +644,23 @@ function filtrarCatalogo() {
         if (tipo && c.type !== tipo) return false;
         return true;
     });
+    marcarFiltrosActivos();
     mostradas = PAGE_SIZE;
     renderCatalogo();
     $('.catalogo').scrollTop = 0;
+}
+
+const FILTROS = ['#f-nombre', '#f-color', '#f-costo', '#f-expansion', '#f-tipo'];
+
+function marcarFiltrosActivos() {
+    let hay = false;
+    for (const sel of FILTROS) {
+        const el = $(sel);
+        const activo = el.value.trim() !== '';
+        el.closest('.filtro').classList.toggle('activo', activo);
+        hay ||= activo;
+    }
+    $('#btn-limpiar-filtros').hidden = !hay;
 }
 
 function cantidadEnSeleccion(cardId) {
@@ -507,13 +690,25 @@ function htmlCarta(c) {
 function renderCatalogo() {
     const grid = $('#catalogo-grid');
     if (!catalogo.length) {
-        grid.innerHTML = `<div class="loader">No hay catálogo de cartas disponible. el servidor no esta disponible.</div>`;
+        grid.innerHTML = `
+            <div class="loader">
+                No hay catálogo de cartas disponible. El servidor no está disponible.
+                <div class="sugerir-manual">
+                    <button type="button" class="btn btn-ghost btn-sm" data-manual-sugerida>Añadir una carta no registrada</button>
+                </div>
+            </div>`;
         $('#catalogo-info').textContent = '';
         $('#btn-ver-mas').hidden = true;
         return;
     }
     const visibles = filtradas.slice(0, mostradas);
-    grid.innerHTML = visibles.length ? visibles.map(htmlCarta).join('') : `<div class="loader">No hay cartas que coincidan con los filtros.</div>`;
+    grid.innerHTML = visibles.length ? visibles.map(htmlCarta).join('') : `
+        <div class="loader">
+            No hay cartas que coincidan con los filtros.
+            <div class="sugerir-manual">
+                <button type="button" class="btn btn-ghost btn-sm" data-manual-sugerida>¿No está en el catálogo? Añadirla como carta no registrada</button>
+            </div>
+        </div>`;
     $('#catalogo-info').textContent = `${filtradas.length} carta${filtradas.length === 1 ? '' : 's'} encontrada${filtradas.length === 1 ? '' : 's'}` +
         (filtradas.length > visibles.length ? ` · mostrando ${visibles.length}` : '');
     $('#btn-ver-mas').hidden = filtradas.length <= mostradas;
@@ -565,10 +760,10 @@ function renderSeleccion(enfocarCardId) {
     const lista = $('#seleccion-lista');
     lista.innerHTML = per.items.length ? per.items.map((it) => `
         <div class="seleccion-item" data-item="${esc(it.cardId)}">
-            <img src="${esc(it.imagen)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+            ${htmlMiniatura(it)}
             <div>
-                <div class="nombre">${esc(it.nombre)}</div>
-                <div class="muted small">${esc(it.set)}${it.numero != null ? ' #' + esc(it.numero) : ''}</div>
+                <div class="nombre">${esc(it.nombre)}${htmlTagManual(it)}</div>
+                <div class="muted small">${htmlSetNumero(it)}</div>
             </div>
             <button class="btn btn-danger-ghost btn-sm btn-icon" data-eliminar-item title="Quitar carta">✕</button>
             <div class="controles">
@@ -586,7 +781,7 @@ function renderSeleccion(enfocarCardId) {
                 </label>
                 <span class="subtotal">${money(subtotalItem(it))}</span>
             </div>
-        </div>`).join('') : `<p class="muted small">Aún no hay cartas. Usa “+ Añadir” en el catálogo.</p>`;
+        </div>`).join('') : `<p class="muted small">Aún no hay cartas. Usa “+ Añadir” en el catálogo o “+ Carta no registrada”.</p>`;
     $('#seleccion-total').textContent = money(subtotalPersona(per));
 
     if (enfocarCardId) {
@@ -610,12 +805,52 @@ $('#f-nombre').addEventListener('input', () => {
     clearTimeout(filtrarCatalogo._t);
     filtrarCatalogo._t = setTimeout(filtrarCatalogo, 150);
 });
+$('#btn-limpiar-filtros').addEventListener('click', () => {
+    FILTROS.forEach((sel) => { $(sel).value = ''; });
+    filtrarCatalogo();
+    $('#f-nombre').focus();
+});
 $('#btn-ver-mas').addEventListener('click', () => { mostradas += PAGE_SIZE; renderCatalogo(); });
 
 $('#catalogo-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-anadir]');
     if (btn) anadirCarta(btn.dataset.anadir);
+    if (e.target.closest('[data-manual-sugerida]')) anadirCartaManual($('#f-nombre').value.trim());
 });
+
+/* ---------------- Carta no registrada (sin imagen) ---------------- */
+function anadirCartaManual(nombreInicial = '') {
+    const per = personaActual();
+    if (!per) return;
+    const dlg = $('#dlg-manual');
+    $('#manual-nombre').value = nombreInicial;
+    $('#manual-set').value = '';
+    $('#manual-numero').value = '';
+    $('#manual-cantidad').value = 1;
+    $('#manual-precio').value = '';
+    dlg.returnValue = '';
+    dlg.showModal();
+    $('#manual-nombre').focus();
+    dlg.addEventListener('close', () => {
+        const nombre = $('#manual-nombre').value.trim();
+        if (dlg.returnValue !== 'ok' || !nombre) return;
+        const it = {
+            cardId: 'manual-' + uid(),
+            nombre,
+            imagen: '',
+            set: $('#manual-set').value.trim().toUpperCase(),
+            numero: $('#manual-numero').value.trim() || null,
+            cantidad: Math.max(1, parseInt($('#manual-cantidad').value, 10) || 1),
+            precio: toNum($('#manual-precio').value),
+            manual: true,
+        };
+        per.items.push(it);
+        guardar();
+        renderSeleccion(it.cardId);
+        toast(`"${nombre}" añadida como carta no registrada`);
+    }, { once: true });
+}
+$('#btn-carta-manual').addEventListener('click', () => anadirCartaManual());
 
 $('#seleccion-lista').addEventListener('click', (e) => {
     const fila = e.target.closest('[data-item]');
@@ -721,6 +956,7 @@ $('#app').addEventListener('change', async (e) => {
         renderInicio();
     } catch (err) {
         toast('No se pudo importar: ' + err.message);
+        log.error('Importación fallida:', err);
     }
 });
 
@@ -730,5 +966,6 @@ window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEY) { state = cargarEstado(); if (!$('#dlg-cartas').open) router(); }
 });
 
+log.banner();
 router();
 cargarCatalogo();

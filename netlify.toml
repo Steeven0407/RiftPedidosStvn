@@ -1,0 +1,23 @@
+# Configuración de despliegue en Netlify
+[build]
+  # 1) minifica y prepara dist/   2) descarga el catálogo de cartas a dist/api/cards.json
+  command   = "npm run build && npm run build:catalog"
+  publish   = "dist"              # solo se publica esta carpeta
+  functions = "netlify/functions" # actualizar-catalogo.mjs: rebuild diario
+
+[build.environment]
+  NODE_VERSION = "22"             # la librería minify requiere Node 22+
+
+# La página pide /api/cards: en producción es el archivo estático generado en el build
+[[redirects]]
+  from   = "/api/cards"
+  to     = "/api/cards.json"
+  status = 200
+
+# Cabeceras de seguridad básicas
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"

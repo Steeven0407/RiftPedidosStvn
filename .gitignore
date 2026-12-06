@@ -1,3 +1,5 @@
 .env
 .cards-cache.json
 node_modules/
+dist/
+.netlify/

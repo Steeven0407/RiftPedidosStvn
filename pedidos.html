@@ -7,9 +7,22 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
-    <link rel="stylesheet" href="pedidos.css">
+    <link rel="stylesheet" href="pedidos.min.css">
 </head>
 <body>
+    <!-- Loader de pantalla completa mientras carga la API de cartas -->
+    <div id="loader" class="app-loader" role="status" aria-live="polite">
+        <div class="loader-box">
+            <div class="loader-title">
+                <span class="brand-mark">◆</span>
+                <span class="brand-text" data-text="RiftPedidos STVN">RiftPedidos <strong>STVN</strong></span>
+            </div>
+            <div class="loader-bar" aria-hidden="true"><div class="loader-bar-fill" id="loader-fill"></div></div>
+            <p class="loader-pct" id="loader-pct">0%</p>
+            <p class="loader-tip" id="loader-tip"></p>
+        </div>
+    </div>
+
     <header class="topbar">
         <a href="#/" class="brand">
             <span class="brand-mark">◆</span>
@@ -63,13 +76,31 @@
             <!-- Catálogo -->
             <section class="catalogo">
                 <div class="filtros">
-                    <input type="search" id="f-nombre" placeholder="Buscar por nombre…" autocomplete="off">
-                    <select id="f-color"><option value="">Todos los colores</option></select>
-                    <select id="f-costo"><option value="">Cualquier costo</option></select>
-                    <select id="f-expansion"><option value="">Todas las expansiones</option></select>
-                    <select id="f-tipo"><option value="">Todos los tipos</option></select>
+                    <label class="filtro filtro-nombre">
+                        <span class="filtro-label">🔎 Nombre</span>
+                        <input type="search" id="f-nombre" placeholder="Buscar por nombre…" autocomplete="off">
+                    </label>
+                    <label class="filtro">
+                        <span class="filtro-label">🎨 Color</span>
+                        <select id="f-color"><option value="">Todos los colores</option></select>
+                    </label>
+                    <label class="filtro">
+                        <span class="filtro-label">💎 Costo</span>
+                        <select id="f-costo"><option value="">Cualquier costo</option></select>
+                    </label>
+                    <label class="filtro">
+                        <span class="filtro-label">📦 Expansión</span>
+                        <select id="f-expansion"><option value="">Todas las expansiones</option></select>
+                    </label>
+                    <label class="filtro">
+                        <span class="filtro-label">🏷️ Tipo</span>
+                        <select id="f-tipo"><option value="">Todos los tipos</option></select>
+                    </label>
                 </div>
-                <p class="muted small" id="catalogo-info"></p>
+                <div class="catalogo-info-row">
+                    <p class="muted small" id="catalogo-info"></p>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-limpiar-filtros" hidden>✕ Limpiar filtros</button>
+                </div>
                 <div class="catalogo-grid" id="catalogo-grid"></div>
                 <div class="center">
                     <button class="btn btn-ghost" id="btn-ver-mas" hidden>Ver más</button>
@@ -78,7 +109,10 @@
 
             <!-- Selección de la persona -->
             <aside class="seleccion">
-                <h3>Cartas pedidas</h3>
+                <div class="seleccion-head">
+                    <h3>Cartas pedidas</h3>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-carta-manual" title="Añadir una carta que no está en el catálogo">+ Carta no registrada</button>
+                </div>
                 <div id="seleccion-lista" class="seleccion-lista"></div>
                 <div class="seleccion-total">
                     <span>Subtotal cartas</span>
@@ -88,8 +122,44 @@
         </div>
     </dialog>
 
+    <!-- Modal: carta no registrada en el catálogo -->
+    <dialog id="dlg-manual" class="modal modal-sm">
+        <form method="dialog" id="form-manual">
+            <h2>Carta no registrada</h2>
+            <p class="muted small">Para cartas que todavía no aparecen en la API. Se añade sin imagen.</p>
+            <label class="field">
+                <span>Nombre de la carta *</span>
+                <input type="text" id="manual-nombre" maxlength="120" autocomplete="off" required>
+            </label>
+            <div class="field-row">
+                <label class="field">
+                    <span>Expansión / código</span>
+                    <input type="text" id="manual-set" maxlength="20" autocomplete="off" placeholder="Ej: OGN">
+                </label>
+                <label class="field">
+                    <span>Número</span>
+                    <input type="text" id="manual-numero" maxlength="12" autocomplete="off" placeholder="Ej: 245">
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span>Cantidad</span>
+                    <input type="number" id="manual-cantidad" min="1" step="1" value="1" inputmode="numeric">
+                </label>
+                <label class="field">
+                    <span>Precio unitario</span>
+                    <input type="number" id="manual-precio" min="0" step="any" placeholder="0" inputmode="decimal">
+                </label>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button>
+                <button type="submit" class="btn btn-primary" value="ok">Añadir carta</button>
+            </div>
+        </form>
+    </dialog>
+
     <div id="toast" class="toast" hidden></div>
 
-    <script src="pedidos.js"></script>
+    <script src="pedidos.min.js"></script>
 </body>
 </html>
