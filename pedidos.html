@@ -123,7 +123,7 @@
     </dialog>
 
     <!-- Modal: carta no registrada en el catálogo -->
-    <dialog id="dlg-manual" class="modal modal-sm">
+    <dialog id="dlg-manual" class="modal modal-md">
         <form method="dialog" id="form-manual">
             <h2>Carta no registrada</h2>
             <p class="muted small">Para cartas que todavía no aparecen en la API. Se añade sin imagen.</p>
@@ -148,7 +148,9 @@
                 </label>
                 <label class="field">
                     <span>Precio unitario</span>
-                    <input type="number" id="manual-precio" min="0" step="any" placeholder="0" inputmode="decimal">
+                    <span class="money-input">
+                        <input type="number" id="manual-precio" min="0" step="any" placeholder="0" inputmode="decimal">
+                    </span>
                 </label>
             </div>
             <div class="modal-actions">
