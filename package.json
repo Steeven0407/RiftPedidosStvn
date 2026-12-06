@@ -8,7 +8,8 @@
     "build": "node build.mjs",
     "build:catalog": "node scripts/catalogo.mjs",
     "prestart": "node build.mjs",
-    "start": "node server.js"
+    "start": "node server.js",
+    "catalog:snapshot": "node scripts/catalogo.mjs --snapshot"
   },
   "engines": {
     "node": ">=22"
