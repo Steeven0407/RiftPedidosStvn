@@ -72,7 +72,16 @@
             <button class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar">✕</button>
         </div>
 
-        <div class="cartas-layout">
+        <!-- Pestañas: solo visibles en pantallas angostas -->
+        <div class="cartas-tabs" role="tablist">
+            <button type="button" role="tab" class="cartas-tab" data-tab="catalogo" aria-selected="true">🔎 Catálogo</button>
+            <button type="button" role="tab" class="cartas-tab" data-tab="seleccion" aria-selected="false">
+                🧾 Cartas pedidas <span class="tab-count" id="tab-count">0</span>
+                <span class="tab-total" id="tab-total">$0</span>
+            </button>
+        </div>
+
+        <div class="cartas-layout" id="cartas-layout" data-tab="catalogo">
             <!-- Catálogo -->
             <section class="catalogo">
                 <div class="filtros">
@@ -80,6 +89,13 @@
                         <span class="filtro-label">🔎 Nombre</span>
                         <input type="search" id="f-nombre" placeholder="Buscar por nombre…" autocomplete="off">
                     </label>
+                    <!-- Solo en celular: muestra/oculta los demás filtros -->
+                    <button type="button" class="btn btn-ghost btn-filtros" id="btn-filtros" aria-expanded="false" aria-controls="filtros-extra">
+                        <span aria-hidden="true">⚙️</span> Filtros
+                        <span class="filtros-count" id="filtros-count" hidden>0</span>
+                        <span class="chevron" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="filtros-extra" id="filtros-extra">
                     <label class="filtro">
                         <span class="filtro-label">🎨 Color</span>
                         <select id="f-color"><option value="">Todos los colores</option></select>
@@ -96,6 +112,7 @@
                         <span class="filtro-label">🏷️ Tipo</span>
                         <select id="f-tipo"><option value="">Todos los tipos</option></select>
                     </label>
+                    </div>
                 </div>
                 <div class="catalogo-info-row">
                     <p class="muted small" id="catalogo-info"></p>

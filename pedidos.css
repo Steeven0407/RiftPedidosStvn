@@ -29,6 +29,8 @@
 }
 
 * { box-sizing: border-box; }
+/* El atributo hidden siempre oculta, aunque la clase defina otro display (p. ej. .btn) */
+[hidden] { display: none !important; }
 
 body {
     margin: 0;
@@ -247,7 +249,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .cartas-layout {
     flex: 1; min-height: 0;
     display: grid; gap: 18px;
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr);
 }
 .catalogo, .seleccion { min-height: 0; overflow-y: auto; }
 .catalogo { padding-right: 4px; }
@@ -255,9 +258,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .filtros {
     position: sticky; top: 0; z-index: 2;
     display: grid; gap: 8px;
-    grid-template-columns: 2fr repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding-bottom: 10px; background: var(--surface);
 }
+.filtros .filtro-nombre { grid-column: 1 / -1; }
+.filtros-extra { display: contents; } /* en pantallas grandes los filtros siguen en la grilla */
+.btn-filtros { display: none; }
 .filtro { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .filtro-label {
     font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
@@ -270,7 +276,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
     border-color: var(--accent);
     box-shadow: 0 0 0 1px rgba(255, 195, 0, .35);
 }
-.catalogo-info-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; min-height: 30px; }
+.catalogo-info-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 10px; min-height: 30px; }
 #catalogo-info { margin: 0; }
 
 .catalogo-grid {
@@ -369,12 +375,86 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .loader { color: var(--muted); padding: 30px; text-align: center; grid-column: 1 / -1; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 900px) {
-    .cartas-layout { grid-template-columns: 1fr; overflow-y: auto; }
-    .catalogo, .seleccion { overflow: visible; }
-    .filtros { grid-template-columns: 1fr 1fr; }
-    .filtros .filtro-nombre { grid-column: 1 / -1; }
+/* ---------- Modal de cartas: responsive ---------- */
+.cartas-tabs { display: none; }
+.cartas-header > div { min-width: 0; }
+#dlg-cartas-titulo { overflow-wrap: anywhere; }
+
+@media (max-width: 1200px) {
+    .cartas-layout { grid-template-columns: minmax(0, 1fr) 340px; }
+    .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 900px) {
+    /* Una sola columna con pestañas Catálogo / Cartas pedidas */
+    .cartas-layout { grid-template-columns: minmax(0, 1fr); }
+    .cartas-layout[data-tab="catalogo"] .seleccion,
+    .cartas-layout[data-tab="seleccion"] .catalogo { display: none; }
+    .cartas-tabs {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+        margin-bottom: 12px; padding: 4px;
+        background: var(--ink-black); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .cartas-tab {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+        padding: 9px 8px; border: 0; border-radius: 9px;
+        background: transparent; color: var(--muted);
+        font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer;
+    }
+    .cartas-tab[aria-selected="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+    .tab-count {
+        min-width: 22px; padding: 1px 7px; border-radius: 999px;
+        background: var(--accent); color: var(--ink-black); font-size: .75rem; font-weight: 700;
+    }
+    .tab-total { color: var(--accent); font-size: .82rem; }
+    .tab-count.pulso { animation: tab-pulso .5s ease; }
+    .seleccion { min-height: 100%; }
+}
+@keyframes tab-pulso { 50% { transform: scale(1.35); } }
+
+@media (max-width: 600px) {
+    /* En celular el modal ocupa toda la pantalla */
+    .modal-xl {
+        width: 100vw; max-width: 100vw;
+        height: 100dvh; max-height: 100dvh;
+        margin: 0; border-radius: 0; border: 0;
+        padding: 14px 12px;
+    }
+    .cartas-header { margin-bottom: 10px; }
+    .cartas-header h2 { font-size: 1.15rem; }
+    .filtros { gap: 6px; }
+    .filtro select, .filtro input { padding: 7px 9px; font-size: .9rem; }
+    .catalogo-grid { gap: 8px; }
+    .carta-info { padding: 6px; }
+    .carta .btn { margin: 0 6px 6px; }
+    .seleccion { padding: 10px; }
+    .seleccion-item .controles { grid-template-columns: auto minmax(0, 1fr); }
+    .seleccion-item .subtotal { grid-column: 1 / -1; padding-bottom: 0; }
+    .tab-total { flex-basis: 100%; text-align: center; }
+
+    /* Filtros plegables: el buscador queda visible y el resto va en un desplegable */
+    .filtros { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    .filtros .filtro-nombre { grid-column: auto; }
+    .btn-filtros {
+        display: inline-flex; align-items: center; gap: 6px;
+        height: 38px; padding: 0 12px; white-space: nowrap;
+    }
+    .btn-filtros .chevron { font-size: .75rem; transition: transform .2s ease; }
+    .btn-filtros[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+    .btn-filtros[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+    .filtros-count {
+        min-width: 20px; padding: 1px 6px; border-radius: 999px;
+        background: var(--accent); color: var(--ink-black); font-size: .72rem; font-weight: 700; text-align: center;
+    }
+    .filtros-extra {
+        grid-column: 1 / -1;
+        display: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+        padding: 10px; border-radius: 10px;
+        background: var(--ink-black); border: 1px solid var(--border);
+    }
+    .filtros-extra.abierto { display: grid; animation: filtros-abrir .2s ease; }
+}
+@keyframes filtros-abrir { from { opacity: 0; transform: translateY(-4px); } }
 @media (max-width: 600px) {
     .container { padding: 20px 16px 50px; }
     .topbar { padding: 10px 16px; }

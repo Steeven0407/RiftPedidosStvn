@@ -611,11 +611,24 @@ function abrirModalCartas(personaId) {
     const per = personaActual();
     $('#dlg-cartas-titulo').textContent = `Cartas de ${per.nombre}`;
     $('#dlg-cartas-sub').textContent = getPedido(pedidoActualId).nombre;
+    cambiarTabCartas('catalogo');
+    abrirFiltros(false);
     $('#dlg-cartas').showModal();
     filtrarCatalogo();
     renderSeleccion();
-    $('#f-nombre').focus();
+    // En celular no se enfoca el buscador para no abrir el teclado de inmediato
+    if (!matchMedia('(max-width: 900px)').matches) $('#f-nombre').focus();
 }
+
+/* Pestañas Catálogo / Cartas pedidas (pantallas angostas) */
+function cambiarTabCartas(tab) {
+    $('#cartas-layout').dataset.tab = tab;
+    document.querySelectorAll('.cartas-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+}
+$('.cartas-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (b) cambiarTabCartas(b.dataset.tab);
+});
 
 $('#dlg-cartas').addEventListener('close', () => {
     personaActualId = null;
@@ -653,15 +666,27 @@ function filtrarCatalogo() {
 const FILTROS = ['#f-nombre', '#f-color', '#f-costo', '#f-expansion', '#f-tipo'];
 
 function marcarFiltrosActivos() {
-    let hay = false;
+    let hay = false, plegados = 0;
     for (const sel of FILTROS) {
         const el = $(sel);
         const activo = el.value.trim() !== '';
         el.closest('.filtro').classList.toggle('activo', activo);
         hay ||= activo;
+        if (activo && sel !== '#f-nombre') plegados++;
     }
     $('#btn-limpiar-filtros').hidden = !hay;
+    // Contador en el botón "Filtros" (celular): cuántos filtros del desplegable están puestos
+    const count = $('#filtros-count');
+    count.textContent = plegados;
+    count.hidden = !plegados;
 }
+
+function abrirFiltros(abrir) {
+    $('#filtros-extra').classList.toggle('abierto', abrir);
+    $('#btn-filtros').setAttribute('aria-expanded', String(abrir));
+}
+$('#btn-filtros').addEventListener('click', () =>
+    abrirFiltros($('#btn-filtros').getAttribute('aria-expanded') !== 'true'));
 
 function cantidadEnSeleccion(cardId) {
     const per = personaActual();
@@ -783,10 +808,12 @@ function renderSeleccion(enfocarCardId) {
             </div>
         </div>`).join('') : `<p class="muted small">Aún no hay cartas. Usa “+ Añadir” en el catálogo o “+ Carta no registrada”.</p>`;
     $('#seleccion-total').textContent = money(subtotalPersona(per));
+    actualizarTabCartas(per, Boolean(enfocarCardId));
 
     if (enfocarCardId) {
         const fila = $(`#seleccion-lista [data-item="${CSS.escape(enfocarCardId)}"]`);
-        if (fila) {
+        // Si la lista está oculta (pestaña Catálogo en celular) no se salta hacia ella
+        if (fila && fila.offsetParent) {
             fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             const precio = $('[data-campo="precio"]', fila);
             if (!toNum(precio.value)) precio.focus({ preventScroll: true });
@@ -797,6 +824,18 @@ function renderSeleccion(enfocarCardId) {
 function actualizarTotalesSeleccion(fila, it) {
     $('.subtotal', fila).textContent = money(subtotalItem(it));
     $('#seleccion-total').textContent = money(subtotalPersona(personaActual()));
+    actualizarTabCartas(personaActual());
+}
+
+function actualizarTabCartas(per, pulso = false) {
+    const count = $('#tab-count');
+    count.textContent = cantidadPersona(per);
+    $('#tab-total').textContent = money(subtotalPersona(per));
+    if (pulso) {
+        count.classList.remove('pulso');
+        void count.offsetWidth; // reinicia la animación
+        count.classList.add('pulso');
+    }
 }
 
 /* Eventos del modal de cartas */
