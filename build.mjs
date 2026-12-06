@@ -88,6 +88,8 @@ await writeFile(`${DIST}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 `);
 // ads.txt de AdSense: se publica si existe en la raíz del proyecto
 if (existsSync('ads.txt')) await copyFile('ads.txt', `${DIST}/ads.txt`);
+// riot.txt (verificación de Riot Games): se publica si existe en la raíz del proyecto
+if (existsSync('riot.txt')) await copyFile('riot.txt', `${DIST}/riot.txt`);
 
 if (!fallos) console.log(`✔ ${DIST}/ listo: ${PUBLICAR.map(([, d]) => d).join(', ')}, robots.txt, sitemap.xml (${SITE_URL})`);
 
