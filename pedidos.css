@@ -602,5 +602,6 @@ html::-webkit-scrollbar-track { background: var(--ink-black); }
 }
 .site-footer .container { padding-top: 0; padding-bottom: 0; }
 .site-footer h2 { font-size: 1rem; color: var(--text); margin-bottom: 8px; }
-.site-footer p { margin: 0 0 8px; max-width: 760px; }
+.site-footer { text-align: center; }
+.site-footer p { margin: 0 auto 8px; max-width: 760px; }
 .site-footer strong { color: var(--accent); font-weight: 600; }
