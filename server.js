@@ -108,7 +108,8 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(path.join(ROOT, file), (err, buf) => {
     if (err) { res.writeHead(500); res.end('Error'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-    res.end(buf);
+    // En local, las etiquetas SEO apuntan a localhost (en Netlify lo reemplaza build.mjs)
+    res.end(file.endsWith('.html') ? buf.toString('utf8').replaceAll('__SITE_URL__', `http://localhost:${PORT}`) : buf);
   });
 });
 

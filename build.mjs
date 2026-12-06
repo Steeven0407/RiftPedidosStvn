@@ -3,7 +3,7 @@
 // 2) Copia a dist/ solo lo que se publica: index.html + los .min
 // Uso: npm run build
 import { existsSync } from 'node:fs';
-import { writeFile, stat, mkdir, rm, copyFile } from 'node:fs/promises';
+import { writeFile, stat, mkdir, rm, copyFile, readFile } from 'node:fs/promises';
 
 const ARCHIVOS = [
     ['pedidos.js', 'pedidos.min.js'],
@@ -63,6 +63,32 @@ for (const [origen, destino] of PUBLICAR) {
     }
     await copyFile(origen, `${DIST}/${destino}`);
 }
-if (!fallos) console.log(`✔ ${DIST}/ listo: ${PUBLICAR.map(([, d]) => d).join(', ')}`);
+// ---------- 3) SEO: URL del sitio, robots.txt y sitemap.xml ----------
+// En Netlify, process.env.URL es la URL principal del sitio (p. ej. https://riftpedidos.netlify.app)
+const SITE_URL = (process.env.SITE_URL || process.env.URL || 'http://localhost:3000').replace(/\/$/, '');
+if (existsSync(`${DIST}/index.html`)) {
+    const html = (await readFile(`${DIST}/index.html`, 'utf8')).replaceAll('__SITE_URL__', SITE_URL);
+    await writeFile(`${DIST}/index.html`, html);
+}
+await writeFile(`${DIST}/robots.txt`, `User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`);
+await writeFile(`${DIST}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${SITE_URL}/</loc>
+    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`);
+// ads.txt de AdSense: se publica si existe en la raíz del proyecto
+if (existsSync('ads.txt')) await copyFile('ads.txt', `${DIST}/ads.txt`);
+
+if (!fallos) console.log(`✔ ${DIST}/ listo: ${PUBLICAR.map(([, d]) => d).join(', ')}, robots.txt, sitemap.xml (${SITE_URL})`);
 
 process.exitCode = fallos ? 1 : 0;

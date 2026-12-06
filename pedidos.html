@@ -3,11 +3,49 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RiftPedidos STVN</title>
+    <title>RiftPedidos STVN · Gestor de pedidos de cartas Riftbound TCG</title>
+
+    <!-- SEO -->
+    <meta name="description" content="Organiza pedidos grupales de cartas de Riftbound, el TCG de League of Legends: catálogo completo de cartas Riftbound con filtros por color, costo, expansión y tipo, precios por persona, envío dividido y totales automáticos.">
+    <meta name="keywords" content="riftbound, riftbound tcg, cartas riftbound, riftbound cartas, riftbound league of legends, league of legends tcg, lol tcg, riftbound precios, riftbound singles, riftbound español, pedidos de cartas, catálogo riftbound, riftbound origins, riot games tcg, trading card game">
+    <meta name="author" content="STVN">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#000814">
+    <link rel="canonical" href="__SITE_URL__/">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000814'/%3E%3Cpath d='M32 8 54 32 32 56 10 32Z' fill='%23ffc300'/%3E%3Cpath d='M32 18 44 32 32 46 20 32Z' fill='%23ffd60a'/%3E%3C/svg%3E">
+
+    <!-- Al compartir el enlace (WhatsApp, Facebook, X…) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="RiftPedidos STVN">
+    <meta property="og:locale" content="es_CO">
+    <meta property="og:url" content="__SITE_URL__/">
+    <meta property="og:title" content="RiftPedidos STVN · Pedidos de cartas Riftbound TCG">
+    <meta property="og:description" content="Arma pedidos grupales de cartas de Riftbound: busca en el catálogo, asigna cartas y precios a cada persona y reparte el envío automáticamente.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="RiftPedidos STVN · Pedidos de cartas Riftbound TCG">
+    <meta name="twitter:description" content="Gestor gratuito de pedidos grupales de cartas de Riftbound, el TCG de League of Legends.">
+
+    <!-- Datos estructurados para Google -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "RiftPedidos STVN",
+        "url": "__SITE_URL__/",
+        "description": "Gestor de pedidos grupales de cartas de Riftbound TCG (League of Legends Trading Card Game) con catálogo de cartas, filtros, precios por persona y envío dividido.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "es",
+        "keywords": "Riftbound, Riftbound TCG, cartas Riftbound, League of Legends TCG",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "COP" }
+    }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
     <link rel="stylesheet" href="pedidos.min.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3982675422833680"
+     crossorigin="anonymous"></script>
 </head>
 <body>
     <!-- Loader de pantalla completa mientras carga la API de cartas -->
@@ -34,6 +72,23 @@
     </header>
 
     <main id="app" class="container"></main>
+
+    <!-- Texto visible para buscadores y visitantes nuevos -->
+    <footer class="site-footer">
+        <div class="container">
+            <h2>Gestor de pedidos de cartas Riftbound</h2>
+            <p>
+                <strong>RiftPedidos STVN</strong> te ayuda a organizar compras grupales de cartas de
+                <strong>Riftbound</strong>, el trading card game (TCG) de League of Legends. Busca cualquier carta
+                de Riftbound en el catálogo, fíltrala por color, costo, expansión o tipo, asígnala a cada persona
+                con su precio y deja que la página calcule subtotales, envío dividido y el total del pedido.
+            </p>
+            <p class="muted small">
+                Todo se guarda en tu navegador, sin registro. Riftbound y League of Legends son marcas de Riot Games;
+                este sitio no está afiliado ni respaldado por Riot Games.
+            </p>
+        </div>
+    </footer>
 
     <!-- Modal: pedir un nombre (pedido / persona) -->
     <dialog id="dlg-nombre" class="modal modal-sm">
