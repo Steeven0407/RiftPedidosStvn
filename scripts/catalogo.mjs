@@ -1,9 +1,10 @@
 // Publica el catálogo de cartas como archivo estático en dist/api/cards.json.
 // Se ejecuta en el build de Netlify. Fuentes, en orden:
-//   1) API en vivo (Riot con RIOT_API_KEY, o Riftcodex)
-//   2) El catálogo del deploy anterior (process.env.URL/api/cards.json)
+//   1) API de Riot en vivo (RIOT_API_KEY)
+//   2) El catálogo del deploy anterior (process.env.URL/api/cards.json), si salió de Riot
 //   3) La copia guardada en el repositorio (data/cards-snapshot.json)
-// Así el build no falla si Riftcodex bloquea a los servidores de Netlify.
+//   4) Riftcodex (último recurso: usa otros ids de carta e imágenes no oficiales)
+// Así, si la key de Riot caduca, el sitio sigue con el último catálogo oficial.
 //
 // Uso:  npm run build:catalog          (en el build)
 //       npm run catalog:snapshot       (en local: actualiza data/cards-snapshot.json)
@@ -27,14 +28,27 @@ function apiKey() {
     return '';
 }
 
+// Map id → imagen del snapshot guardado (solo sirve si ya se generó con la API de Riot)
+function imagenesDelSnapshot() {
+    try {
+        const d = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
+        return new Map((d.cards || []).filter((c) => c.image).map((c) => [c.id, c.image]));
+    } catch { return new Map(); }
+}
+
 const valido = (d) => d && Array.isArray(d.cards) && d.cards.length > 0;
 const edad = (d) => d.updatedAt ? `actualizado ${new Date(d.updatedAt).toISOString().slice(0, 10)}` : 'fecha desconocida';
 
-async function enVivo() {
+async function enVivo(soloRiot) {
     const t = Date.now();
-    const data = await fetchCards(apiKey(), (msg) => console.warn(`⚠ Riot API no disponible (${msg}). Usando Riftcodex.`));
+    const data = await fetchCards(apiKey(), (msg) => console.warn(`⚠ Riot API no disponible (${msg}).`), {
+        soloRiot,
+        fallbackImages: imagenesDelSnapshot(), // por si Riftcodex bloquea a Netlify
+        onWarn: (msg) => console.warn(`⚠ ${msg}`),
+    });
     if (!valido(data)) throw new Error('el catálogo llegó vacío');
     console.log(`✔ API en vivo: ${data.cards.length} cartas desde ${data.source} en ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    if (data.missingImages) console.warn(`⚠ ${data.missingImages} cartas sin imagen todavía`);
     return data;
 }
 
@@ -45,6 +59,7 @@ async function deployAnterior() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
     if (!valido(data)) throw new Error('catálogo vacío');
+    if (data.source !== 'riot') throw new Error(`el deploy anterior salió de ${data.source}`);
     console.log(`✔ Deploy anterior: ${data.cards.length} cartas (${edad(data)})`);
     return data;
 }
@@ -59,7 +74,7 @@ async function snapshot() {
 if (soloSnapshot) {
     // Local: refresca la copia guardada en el repositorio
     try {
-        const data = await enVivo();
+        const data = await enVivo(true);
         await mkdir('data', { recursive: true });
         await writeFile(SNAPSHOT, JSON.stringify(data));
         console.log(`✔ ${SNAPSHOT} actualizado. Haz commit para que Netlify lo use como respaldo.`);
@@ -69,7 +84,12 @@ if (soloSnapshot) {
     }
 } else {
     let data = null;
-    for (const [nombre, fuente] of [['API en vivo', enVivo], ['deploy anterior', deployAnterior], ['copia del repositorio', snapshot]]) {
+    for (const [nombre, fuente] of [
+        ['API de Riot', () => enVivo(true)],
+        ['deploy anterior', deployAnterior],
+        ['copia del repositorio', snapshot],
+        ['Riftcodex', () => enVivo(false)],
+    ]) {
         try { data = await fuente(); break; }
         catch (e) { console.warn(`⚠ ${nombre} no disponible: ${e.message}`); }
     }

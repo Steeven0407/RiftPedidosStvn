@@ -6,7 +6,7 @@
    ========================================================= */
 
 const STORAGE_KEY = 'riftpedidos.v1';
-const CARDS_KEY = 'riftpedidos.cards.v1';
+const CARDS_KEY = 'riftpedidos.cards.v2'; // v2: catálogo de Riot (ids "OGN-226/298")
 const CARDS_TTL_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 60;
 
@@ -435,9 +435,31 @@ function setFuente(texto, clase) {
     el.className = 'badge ' + (clase || '');
 }
 
+/**
+ * Los pedidos anteriores guardan el id de Riftcodex; el catálogo de Riot usa "OGN-226/298".
+ * Se re-enlaza cada carta por expansión + número cuando hay una sola carta con ese número
+ * (las variantes que comparten número se dejan igual). Nombre, imagen y precio no se tocan.
+ */
+function migrarIdsDePedidos() {
+    if (!catalogo.length) return;
+    const porNumero = new Map();
+    for (const c of catalogo) {
+        const k = `${c.setId}|${c.number}`;
+        porNumero.set(k, porNumero.has(k) ? null : c.id); // null = ambiguo
+    }
+    let cambios = 0;
+    for (const p of state.pedidos) for (const per of p.personas) for (const it of per.items) {
+        if (catalogoPorId.has(it.cardId) || String(it.cardId).startsWith('manual-')) continue;
+        const nuevo = porNumero.get(`${it.set}|${it.numero}`);
+        if (nuevo && !per.items.some((o) => o.cardId === nuevo)) { it.cardId = nuevo; cambios++; }
+    }
+    if (cambios) { guardar(); log.info(`${cambios} cartas de pedidos anteriores enlazadas al catálogo de Riot`); }
+}
+
 function aplicarCatalogo(data) {
     catalogo = data.cards || [];
     catalogoPorId = new Map(catalogo.map((c) => [c.id, c]));
+    migrarIdsDePedidos();
     if (data.source === 'riot') {
         setFuente(`${catalogo.length} cartas · API de Riot`, 'ok');
     } else {
@@ -699,7 +721,9 @@ function htmlCarta(c) {
     return `
         <div class="carta ${cant ? 'seleccionada' : ''} ${c.type === 'Battlefield' ? 'landscape' : ''}" data-card="${esc(c.id)}">
             ${cant ? `<span class="carta-badge">×${cant}</span>` : ''}
-            <img class="carta-img" src="${esc(c.image)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer">
+            ${c.image
+                ? `<img class="carta-img" src="${esc(c.image)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer">`
+                : `<div class="carta-img carta-sin-img" title="Imagen aún no disponible">🃏<span>${esc(c.name)}</span></div>`}
             <div class="carta-info">
                 <span class="carta-nombre">${esc(c.name)}</span>
                 <span class="carta-meta">

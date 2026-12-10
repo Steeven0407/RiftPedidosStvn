@@ -58,10 +58,14 @@ async function getCards(force = false) {
   }
 
   const result = await fetchCards(RIOT_API_KEY, (msg) =>
-    log.warn('cards', `Riot API no disponible (${msg}). Usando Riftcodex.`));
+    log.warn('cards', `Riot API no disponible (${msg}). Usando Riftcodex.`), {
+    onWarn: (msg) => log.warn('cards', msg),
+  });
   memoryCache = result;
   try { fs.writeFileSync(CACHE_FILE, JSON.stringify(result)); } catch { /* ignorar */ }
-  log.ok('cards', `${result.cards.length} cartas cargadas desde ${result.source}`);
+  log.ok('cards', `${result.cards.length} cartas cargadas desde ${result.source}` +
+    (result.version ? ` (v${result.version})` : ''));
+  if (result.missingImages) log.warn('cards', `${result.missingImages} cartas sin imagen`);
   return result;
 }
 
